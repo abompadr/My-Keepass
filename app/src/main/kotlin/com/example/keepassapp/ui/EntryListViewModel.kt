@@ -1,12 +1,13 @@
 package com.example.keepassapp.ui
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.example.keepassapp.data.model.KeePassEntry
 import com.example.keepassapp.data.repository.KeePassRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
@@ -31,5 +32,16 @@ class EntryListViewModel @Inject constructor(
 
     fun loadEntries() {
         _entries.value = repository.getAllEntries()
+    }
+
+    fun deleteEntry(uuid: String, onError: (String) -> Unit) {
+        viewModelScope.launch {
+            val result = repository.deleteEntry(uuid)
+            if (result.isSuccess) {
+                loadEntries()
+            } else {
+                onError(result.exceptionOrNull()?.message ?: "Delete failed")
+            }
+        }
     }
 }

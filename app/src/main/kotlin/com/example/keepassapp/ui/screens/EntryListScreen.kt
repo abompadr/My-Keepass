@@ -8,12 +8,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -43,6 +45,7 @@ fun EntryListScreen(
     onEntryClick: (KeePassEntry) -> Unit,
     onLock: () -> Unit,
     onChangeDatabase: () -> Unit,
+    onCreateEntry: () -> Unit,
     viewModel: EntryListViewModel = hiltViewModel(),
 ) {
     val entries by viewModel.entries.collectAsState()
@@ -74,6 +77,11 @@ fun EntryListScreen(
                     }
                 },
             )
+        },
+        floatingActionButton = {
+            FloatingActionButton(onClick = onCreateEntry) {
+                Icon(Icons.Default.Add, contentDescription = "New entry")
+            }
         },
     ) { innerPadding ->
         Column(

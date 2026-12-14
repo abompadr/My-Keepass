@@ -16,6 +16,7 @@ import androidx.navigation.compose.rememberNavController
 import com.example.keepassapp.data.model.KeePassEntry
 import com.example.keepassapp.data.repository.DatabaseState
 import com.example.keepassapp.ui.screens.EntryDetailScreen
+import com.example.keepassapp.ui.screens.EntryEditScreen
 import com.example.keepassapp.ui.screens.EntryListScreen
 import com.example.keepassapp.ui.screens.UnlockScreen
 import com.example.keepassapp.ui.theme.KeePassTheme
@@ -51,6 +52,8 @@ fun KeePassApp() {
             }
 
             is DatabaseState.Unlocked -> {
+                val entryListViewModel: EntryListViewModel = hiltViewModel()
+
                 NavHost(navController = navController, startDestination = "entries") {
                     composable("entries") {
                         EntryListScreen(
@@ -63,6 +66,7 @@ fun KeePassApp() {
                                 unlockViewModel.lock()
                                 errorMessage = null
                             },
+                            onCreateEntry = { navController.navigate("create") },
                         )
                     }
                     composable("detail") {
@@ -70,8 +74,34 @@ fun KeePassApp() {
                             EntryDetailScreen(
                                 entry = entry,
                                 onBack = { navController.popBackStack() },
+                                onEdit = { navController.navigate("edit") },
+                                onDelete = {
+                                    entryListViewModel.deleteEntry(entry.uuid) { /* errors shown by VM */ }
+                                    navController.popBackStack("entries", inclusive = false)
+                                },
                             )
                         }
+                    }
+                    composable("edit") {
+                        EntryEditScreen(
+                            initialEntry = selectedEntry,
+                            onBack = { navController.popBackStack() },
+                            onSaved = {
+                                entryListViewModel.loadEntries()
+                                // Update the in-memory selected entry title shown in detail
+                                navController.popBackStack()
+                            },
+                        )
+                    }
+                    composable("create") {
+                        EntryEditScreen(
+                            initialEntry = null,
+                            onBack = { navController.popBackStack() },
+                            onSaved = {
+                                entryListViewModel.loadEntries()
+                                navController.popBackStack()
+                            },
+                        )
                     }
                 }
             }
