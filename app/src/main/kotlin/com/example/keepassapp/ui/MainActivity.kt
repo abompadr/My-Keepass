@@ -1,0 +1,80 @@
+package com.example.keepassapp.ui
+
+import android.os.Bundle
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.fragment.app.FragmentActivity
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import com.example.keepassapp.data.model.KeePassEntry
+import com.example.keepassapp.data.repository.DatabaseState
+import com.example.keepassapp.ui.screens.EntryDetailScreen
+import com.example.keepassapp.ui.screens.EntryListScreen
+import com.example.keepassapp.ui.screens.UnlockScreen
+import com.example.keepassapp.ui.theme.KeePassTheme
+import dagger.hilt.android.AndroidEntryPoint
+
+@AndroidEntryPoint
+class MainActivity : FragmentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent { KeePassApp() }
+    }
+}
+
+@Composable
+fun KeePassApp() {
+    KeePassTheme {
+        val navController = rememberNavController()
+        val unlockViewModel: UnlockViewModel = hiltViewModel()
+        val dbState by unlockViewModel.databaseState.collectAsState()
+
+        var errorMessage by remember { mutableStateOf<String?>(null) }
+        var selectedEntry by remember { mutableStateOf<KeePassEntry?>(null) }
+
+        when (dbState) {
+            is DatabaseState.Locked, is DatabaseState.Error -> {
+                UnlockScreen(
+                    onUnlock = { uri, password ->
+                        errorMessage = null
+                        unlockViewModel.unlock(uri, password) { msg -> errorMessage = msg }
+                    },
+                    errorMessage = errorMessage,
+                )
+            }
+
+            is DatabaseState.Unlocked -> {
+                NavHost(navController = navController, startDestination = "entries") {
+                    composable("entries") {
+                        EntryListScreen(
+                            onEntryClick = { entry ->
+                                selectedEntry = entry
+                                navController.navigate("detail")
+                            },
+                            onLock = { unlockViewModel.lock() },
+                            onChangeDatabase = {
+                                unlockViewModel.lock()
+                                errorMessage = null
+                            },
+                        )
+                    }
+                    composable("detail") {
+                        selectedEntry?.let { entry ->
+                            EntryDetailScreen(
+                                entry = entry,
+                                onBack = { navController.popBackStack() },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

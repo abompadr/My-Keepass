@@ -1,0 +1,14 @@
+<resources>
+    <string name="app_name">KeePass App</string>
+    <string name="autofill_service_label">KeePass Autofill</string>
+    <string name="unlock_title">Unlock Database</string>
+    <string name="master_password_hint">Master Password</string>
+    <string name="unlock_button">Unlock</string>
+    <string name="open_database">Open Database</string>
+    <string name="no_database_selected">No database selected</string>
+    <string name="biometric_prompt_title">Biometric Unlock</string>
+    <string name="biometric_prompt_subtitle">Unlock your KeePass database</string>
+    <string name="copy_username">Copy Username</string>
+    <string name="copy_password">Copy Password</string>
+    <string name="search_hint">Search entries…</string>
+</resources>
