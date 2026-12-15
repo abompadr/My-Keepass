@@ -3,6 +3,7 @@ package com.example.keepassapp.ui
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -15,6 +16,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.example.keepassapp.data.model.KeePassEntry
 import com.example.keepassapp.data.repository.DatabaseState
+import com.example.keepassapp.ui.screens.CreateDatabaseScreen
 import com.example.keepassapp.ui.screens.EntryDetailScreen
 import com.example.keepassapp.ui.screens.EntryEditScreen
 import com.example.keepassapp.ui.screens.EntryListScreen
@@ -36,19 +38,46 @@ fun KeePassApp() {
         val navController = rememberNavController()
         val unlockViewModel: UnlockViewModel = hiltViewModel()
         val dbState by unlockViewModel.databaseState.collectAsState()
+        val lastDatabaseUri by unlockViewModel.lastDatabaseUri.collectAsState()
 
         var errorMessage by remember { mutableStateOf<String?>(null) }
         var selectedEntry by remember { mutableStateOf<KeePassEntry?>(null) }
+        var showCreateDatabase by remember { mutableStateOf(false) }
+
+        LaunchedEffect(dbState) {
+            if (dbState is DatabaseState.Unlocked) showCreateDatabase = false
+        }
 
         when (dbState) {
             is DatabaseState.Locked, is DatabaseState.Error -> {
-                UnlockScreen(
-                    onUnlock = { uri, password ->
-                        errorMessage = null
-                        unlockViewModel.unlock(uri, password) { msg -> errorMessage = msg }
-                    },
-                    errorMessage = errorMessage,
-                )
+                if (showCreateDatabase) {
+                    CreateDatabaseScreen(
+                        onCreate = { uri, password ->
+                            errorMessage = null
+                            unlockViewModel.createDatabase(uri, password) { msg ->
+                                errorMessage = msg
+                            }
+                        },
+                        onBack = {
+                            showCreateDatabase = false
+                            errorMessage = null
+                        },
+                        errorMessage = errorMessage,
+                    )
+                } else {
+                    UnlockScreen(
+                        onUnlock = { uri, password ->
+                            errorMessage = null
+                            unlockViewModel.unlock(uri, password) { msg -> errorMessage = msg }
+                        },
+                        onCreateNew = {
+                            errorMessage = null
+                            showCreateDatabase = true
+                        },
+                        errorMessage = errorMessage,
+                        initialUri = lastDatabaseUri,
+                    )
+                }
             }
 
             is DatabaseState.Unlocked -> {

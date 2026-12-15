@@ -1,6 +1,7 @@
 package com.example.keepassapp.data.repository
 
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import app.keemobile.kotpass.constants.BasicField
 import app.keemobile.kotpass.cryptography.EncryptedValue
@@ -8,6 +9,7 @@ import app.keemobile.kotpass.database.Credentials
 import app.keemobile.kotpass.database.KeePassDatabase
 import app.keemobile.kotpass.database.decode
 import app.keemobile.kotpass.database.encode
+import app.keemobile.kotpass.models.Meta
 import app.keemobile.kotpass.database.getEntries
 import app.keemobile.kotpass.database.modifiers.modifyEntry
 import app.keemobile.kotpass.database.modifiers.modifyGroup
@@ -16,6 +18,7 @@ import app.keemobile.kotpass.models.Entry
 import app.keemobile.kotpass.models.EntryFields
 import app.keemobile.kotpass.models.EntryValue
 import app.keemobile.kotpass.models.TimeData
+import com.example.keepassapp.data.LastDatabaseStore
 import com.example.keepassapp.data.model.KeePassEntry
 import com.example.keepassapp.data.model.KeePassGroup
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -36,6 +39,7 @@ sealed class DatabaseState {
 @Singleton
 class KeePassRepository @Inject constructor(
     @ApplicationContext private val context: Context,
+    private val lastDatabaseStore: LastDatabaseStore,
 ) {
     private var database: KeePassDatabase? = null
     private var databaseUri: Uri? = null
@@ -46,11 +50,38 @@ class KeePassRepository @Inject constructor(
     suspend fun openDatabase(uri: Uri, masterPassword: String): Result<Unit> =
         withContext(Dispatchers.IO) {
             runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                )
                 val stream = context.contentResolver.openInputStream(uri)
                     ?: error("Cannot open file")
                 val credentials = Credentials.from(EncryptedValue.fromString(masterPassword))
                 database = KeePassDatabase.decode(stream, credentials)
                 databaseUri = uri
+                lastDatabaseStore.save(uri)
+                _state.value = DatabaseState.Unlocked
+            }
+        }
+
+    suspend fun createDatabase(uri: Uri, masterPassword: String): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                )
+                val credentials = Credentials.from(EncryptedValue.fromString(masterPassword))
+                database = KeePassDatabase.Ver4x.create(
+                    rootName = "Root",
+                    meta = Meta(),
+                    credentials = credentials,
+                )
+                databaseUri = uri
+                context.contentResolver.openOutputStream(uri, "wt")
+                    ?.use { database!!.encode(it) }
+                    ?: error("Cannot open output stream")
+                lastDatabaseStore.save(uri)
                 _state.value = DatabaseState.Unlocked
             }
         }

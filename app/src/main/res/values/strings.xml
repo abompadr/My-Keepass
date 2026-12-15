@@ -11,4 +11,9 @@
     <string name="copy_username">Copy Username</string>
     <string name="copy_password">Copy Password</string>
     <string name="search_hint">Search entries…</string>
+    <string name="create_database">Create New Database</string>
+    <string name="create_database_button">Create</string>
+    <string name="confirm_password_hint">Confirm Password</string>
+    <string name="passwords_do_not_match">Passwords do not match</string>
+    <string name="choose_file_location">Choose file location</string>
 </resources>

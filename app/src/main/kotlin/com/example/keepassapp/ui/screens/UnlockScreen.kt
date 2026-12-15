@@ -25,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,11 +47,13 @@ import com.example.keepassapp.R
 @Composable
 fun UnlockScreen(
     onUnlock: (Uri, String) -> Unit,
+    onCreateNew: () -> Unit,
     errorMessage: String?,
+    initialUri: Uri? = null,
 ) {
     val context = LocalContext.current
     val view = LocalView.current
-    var selectedUri by remember { mutableStateOf<Uri?>(null) }
+    var selectedUri by remember { mutableStateOf(initialUri) }
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
 
@@ -140,6 +143,11 @@ fun UnlockScreen(
             ) {
                 Text(stringResource(R.string.biometric_prompt_title))
             }
+        }
+
+        Spacer(Modifier.height(16.dp))
+        TextButton(onClick = onCreateNew) {
+            Text(stringResource(R.string.create_database))
         }
     }
 }
