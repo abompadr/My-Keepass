@@ -120,9 +120,9 @@ fun KeePassApp() {
                         EntryEditScreen(
                             initialEntry = selectedEntry,
                             onBack = { navController.popBackStack() },
-                            onSaved = {
+                            onSaved = { savedEntry ->
+                                selectedEntry = savedEntry
                                 entryListViewModel.loadEntries()
-                                // Update the in-memory selected entry title shown in detail
                                 navController.popBackStack()
                             },
                         )

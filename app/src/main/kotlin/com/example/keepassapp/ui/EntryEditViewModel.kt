@@ -22,16 +22,17 @@ class EntryEditViewModel @Inject constructor(
     private val _isSaving = MutableStateFlow(false)
     val isSaving: StateFlow<Boolean> = _isSaving
 
-    private val _saveResult = MutableStateFlow<Result<Unit>?>(null)
-    val saveResult: StateFlow<Result<Unit>?> = _saveResult
+    private val _saveResult = MutableStateFlow<Result<KeePassEntry>?>(null)
+    val saveResult: StateFlow<Result<KeePassEntry>?> = _saveResult
 
     fun save(entry: KeePassEntry) {
         viewModelScope.launch {
             _isSaving.value = true
+            val savedEntry = entry.copy(uuid = entryUuid ?: entry.uuid)
             _saveResult.value = if (entryUuid != null) {
-                repository.updateEntry(entry.copy(uuid = entryUuid))
+                repository.updateEntry(savedEntry).map { savedEntry }
             } else {
-                repository.createEntry(entry)
+                repository.createEntry(entry).map { savedEntry }
             }
             _isSaving.value = false
         }

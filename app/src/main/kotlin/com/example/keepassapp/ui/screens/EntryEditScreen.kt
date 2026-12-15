@@ -43,7 +43,7 @@ import com.example.keepassapp.ui.EntryEditViewModel
 fun EntryEditScreen(
     initialEntry: KeePassEntry?,
     onBack: () -> Unit,
-    onSaved: () -> Unit,
+    onSaved: (KeePassEntry) -> Unit,
     viewModel: EntryEditViewModel = hiltViewModel(),
 ) {
     var title by remember { mutableStateOf(initialEntry?.title ?: "") }
@@ -61,7 +61,7 @@ fun EntryEditScreen(
     LaunchedEffect(saveResult) {
         val result = saveResult ?: return@LaunchedEffect
         if (result.isSuccess) {
-            onSaved()
+            onSaved(result.getOrThrow())
         } else {
             snackbarHostState.showSnackbar(result.exceptionOrNull()?.message ?: "Save failed")
         }
