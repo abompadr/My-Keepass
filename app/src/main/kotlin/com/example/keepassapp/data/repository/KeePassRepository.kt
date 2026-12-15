@@ -97,6 +97,7 @@ class KeePassRepository @Inject constructor(
             .flatMap { (group, entries) ->
                 entries.map { it.toModel(group.name) }
             }
+            .sortedBy { it.title.lowercase() }
     }
 
     fun searchEntries(query: String): List<KeePassEntry> {

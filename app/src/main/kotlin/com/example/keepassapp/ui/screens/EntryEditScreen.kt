@@ -60,6 +60,7 @@ fun EntryEditScreen(
 
     LaunchedEffect(saveResult) {
         val result = saveResult ?: return@LaunchedEffect
+        viewModel.consumeSaveResult()
         if (result.isSuccess) {
             onSaved(result.getOrThrow())
         } else {

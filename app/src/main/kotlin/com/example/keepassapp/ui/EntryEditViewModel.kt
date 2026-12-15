@@ -37,4 +37,8 @@ class EntryEditViewModel @Inject constructor(
             _isSaving.value = false
         }
     }
+
+    fun consumeSaveResult() {
+        _saveResult.value = null
+    }
 }
