@@ -11,9 +11,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.fragment.app.FragmentActivity
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.example.keepassapp.data.model.KeePassEntry
 import com.example.keepassapp.data.repository.DatabaseState
 import com.example.keepassapp.ui.screens.CreateDatabaseScreen
@@ -103,7 +105,7 @@ fun KeePassApp() {
                             EntryDetailScreen(
                                 entry = entry,
                                 onBack = { navController.popBackStack() },
-                                onEdit = { navController.navigate("edit") },
+                                onEdit = { navController.navigate("edit/${entry.uuid}") },
                                 onDelete = {
                                     entryListViewModel.deleteEntry(entry.uuid) { /* errors shown by VM */ }
                                     navController.popBackStack("entries", inclusive = false)
@@ -111,7 +113,10 @@ fun KeePassApp() {
                             )
                         }
                     }
-                    composable("edit") {
+                    composable(
+                        "edit/{uuid}",
+                        arguments = listOf(navArgument("uuid") { type = NavType.StringType }),
+                    ) {
                         EntryEditScreen(
                             initialEntry = selectedEntry,
                             onBack = { navController.popBackStack() },
