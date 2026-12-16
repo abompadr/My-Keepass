@@ -7,11 +7,16 @@ import com.example.keepassapp.data.LastDatabaseStore
 import com.example.keepassapp.data.repository.DatabaseState
 import com.example.keepassapp.data.repository.KeePassRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import kotlin.time.Duration.Companion.minutes
+
+private val INACTIVITY_TIMEOUT = 3.minutes
 
 @HiltViewModel
 class UnlockViewModel @Inject constructor(
@@ -24,6 +29,29 @@ class UnlockViewModel @Inject constructor(
 
     val lastDatabaseUri: StateFlow<Uri?> = lastDatabaseStore.lastUri
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    private var inactivityJob: Job? = null
+
+    init {
+        viewModelScope.launch {
+            databaseState.collect { state ->
+                if (state is DatabaseState.Unlocked) {
+                    resetInactivityTimer()
+                } else {
+                    inactivityJob?.cancel()
+                    inactivityJob = null
+                }
+            }
+        }
+    }
+
+    fun resetInactivityTimer() {
+        inactivityJob?.cancel()
+        inactivityJob = viewModelScope.launch {
+            delay(INACTIVITY_TIMEOUT)
+            repository.lock()
+        }
+    }
 
     fun unlock(uri: Uri, password: String, onError: (String) -> Unit) {
         viewModelScope.launch {
@@ -39,5 +67,9 @@ class UnlockViewModel @Inject constructor(
         }
     }
 
-    fun lock() = repository.lock()
+    fun lock() {
+        inactivityJob?.cancel()
+        inactivityJob = null
+        repository.lock()
+    }
 }

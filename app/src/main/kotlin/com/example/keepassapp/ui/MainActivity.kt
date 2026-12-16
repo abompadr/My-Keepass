@@ -9,6 +9,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.fragment.app.FragmentActivity
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavType
@@ -51,101 +57,114 @@ fun KeePassApp() {
             if (dbState is DatabaseState.Unlocked) showCreateDatabase = false
         }
 
-        when (dbState) {
-            is DatabaseState.Locked, is DatabaseState.Error -> {
-                if (showCreateDatabase) {
-                    CreateDatabaseScreen(
-                        onCreate = { uri, password ->
-                            errorMessage = null
-                            unlockViewModel.createDatabase(uri, password) { msg ->
-                                errorMessage = msg
-                            }
-                        },
-                        onBack = {
-                            showCreateDatabase = false
-                            errorMessage = null
-                        },
-                        errorMessage = errorMessage,
-                    )
-                } else {
-                    UnlockScreen(
-                        onUnlock = { uri, password ->
-                            errorMessage = null
-                            unlockViewModel.unlock(uri, password) { msg -> errorMessage = msg }
-                        },
-                        onCreateNew = {
-                            errorMessage = null
-                            showCreateDatabase = true
-                        },
-                        errorMessage = errorMessage,
-                        initialUri = lastDatabaseUri,
-                    )
-                }
-            }
-
-            is DatabaseState.Unlocked -> {
-                val navBackStackEntry by navController.currentBackStackEntryAsState()
-
-                NavHost(navController = navController, startDestination = "entries") {
-                    composable("entries") {
-                        val entryListViewModel: EntryListViewModel = hiltViewModel()
-
-                        LaunchedEffect(navBackStackEntry) {
-                            if (navBackStackEntry?.destination?.route == "entries") {
-                                entryListViewModel.loadEntries()
-                            }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .pointerInput(dbState) {
+                    if (dbState is DatabaseState.Unlocked) {
+                        awaitEachGesture {
+                            awaitPointerEvent(PointerEventPass.Initial)
+                            unlockViewModel.resetInactivityTimer()
                         }
-
-                        EntryListScreen(
-                            onEntryClick = { entry ->
-                                selectedEntry = entry
-                                navController.navigate("detail")
+                    }
+                },
+        ) {
+            when (dbState) {
+                is DatabaseState.Locked, is DatabaseState.Error -> {
+                    if (showCreateDatabase) {
+                        CreateDatabaseScreen(
+                            onCreate = { uri, password ->
+                                errorMessage = null
+                                unlockViewModel.createDatabase(uri, password) { msg ->
+                                    errorMessage = msg
+                                }
                             },
-                            onLock = { unlockViewModel.lock() },
-                            onChangeDatabase = {
-                                unlockViewModel.lock()
+                            onBack = {
+                                showCreateDatabase = false
                                 errorMessage = null
                             },
-                            onCreateEntry = { navController.navigate("create") },
-                            viewModel = entryListViewModel,
+                            errorMessage = errorMessage,
+                        )
+                    } else {
+                        UnlockScreen(
+                            onUnlock = { uri, password ->
+                                errorMessage = null
+                                unlockViewModel.unlock(uri, password) { msg -> errorMessage = msg }
+                            },
+                            onCreateNew = {
+                                errorMessage = null
+                                showCreateDatabase = true
+                            },
+                            errorMessage = errorMessage,
+                            initialUri = lastDatabaseUri,
                         )
                     }
-                    composable("detail") {
-                        selectedEntry?.let { entry ->
-                            val entriesBackStackEntry = remember(navController) {
-                                navController.getBackStackEntry("entries")
+                }
+
+                is DatabaseState.Unlocked -> {
+                    val navBackStackEntry by navController.currentBackStackEntryAsState()
+
+                    NavHost(navController = navController, startDestination = "entries") {
+                        composable("entries") {
+                            val entryListViewModel: EntryListViewModel = hiltViewModel()
+
+                            LaunchedEffect(navBackStackEntry) {
+                                if (navBackStackEntry?.destination?.route == "entries") {
+                                    entryListViewModel.loadEntries()
+                                }
                             }
-                            val entryListViewModel: EntryListViewModel = hiltViewModel(entriesBackStackEntry)
-                            EntryDetailScreen(
-                                entry = entry,
+
+                            EntryListScreen(
+                                onEntryClick = { entry ->
+                                    selectedEntry = entry
+                                    navController.navigate("detail")
+                                },
+                                onLock = { unlockViewModel.lock() },
+                                onChangeDatabase = {
+                                    unlockViewModel.lock()
+                                    errorMessage = null
+                                },
+                                onCreateEntry = { navController.navigate("create") },
+                                viewModel = entryListViewModel,
+                            )
+                        }
+                        composable("detail") {
+                            selectedEntry?.let { entry ->
+                                val entriesBackStackEntry = remember(navController) {
+                                    navController.getBackStackEntry("entries")
+                                }
+                                val entryListViewModel: EntryListViewModel = hiltViewModel(entriesBackStackEntry)
+                                EntryDetailScreen(
+                                    entry = entry,
+                                    onBack = { navController.popBackStack() },
+                                    onEdit = { navController.navigate("edit/${entry.uuid}") },
+                                    onDelete = {
+                                        entryListViewModel.deleteEntry(entry.uuid) { /* errors shown by VM */ }
+                                        navController.popBackStack("entries", inclusive = false)
+                                    },
+                                )
+                            }
+                        }
+                        composable(
+                            "edit/{uuid}",
+                            arguments = listOf(navArgument("uuid") { type = NavType.StringType }),
+                        ) {
+                            EntryEditScreen(
+                                initialEntry = selectedEntry,
                                 onBack = { navController.popBackStack() },
-                                onEdit = { navController.navigate("edit/${entry.uuid}") },
-                                onDelete = {
-                                    entryListViewModel.deleteEntry(entry.uuid) { /* errors shown by VM */ }
-                                    navController.popBackStack("entries", inclusive = false)
+                                onSaved = { savedEntry ->
+                                    selectedEntry = savedEntry
+                                    navController.popBackStack()
                                 },
                             )
                         }
-                    }
-                    composable(
-                        "edit/{uuid}",
-                        arguments = listOf(navArgument("uuid") { type = NavType.StringType }),
-                    ) {
-                        EntryEditScreen(
-                            initialEntry = selectedEntry,
-                            onBack = { navController.popBackStack() },
-                            onSaved = { savedEntry ->
-                                selectedEntry = savedEntry
-                                navController.popBackStack()
-                            },
-                        )
-                    }
-                    composable("create") {
-                        EntryEditScreen(
-                            initialEntry = null,
-                            onBack = { navController.popBackStack() },
-                            onSaved = { navController.popBackStack() },
-                        )
+                        composable("create") {
+                            EntryEditScreen(
+                                initialEntry = null,
+                                onBack = { navController.popBackStack() },
+                                onSaved = { navController.popBackStack() },
+                            )
+                        }
                     }
                 }
             }
