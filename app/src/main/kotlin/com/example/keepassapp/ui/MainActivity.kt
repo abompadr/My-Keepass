@@ -14,6 +14,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.keepassapp.data.model.KeePassEntry
@@ -83,10 +84,18 @@ fun KeePassApp() {
             }
 
             is DatabaseState.Unlocked -> {
-                val entryListViewModel: EntryListViewModel = hiltViewModel()
+                val navBackStackEntry by navController.currentBackStackEntryAsState()
 
                 NavHost(navController = navController, startDestination = "entries") {
                     composable("entries") {
+                        val entryListViewModel: EntryListViewModel = hiltViewModel()
+
+                        LaunchedEffect(navBackStackEntry) {
+                            if (navBackStackEntry?.destination?.route == "entries") {
+                                entryListViewModel.loadEntries()
+                            }
+                        }
+
                         EntryListScreen(
                             onEntryClick = { entry ->
                                 selectedEntry = entry
@@ -98,10 +107,15 @@ fun KeePassApp() {
                                 errorMessage = null
                             },
                             onCreateEntry = { navController.navigate("create") },
+                            viewModel = entryListViewModel,
                         )
                     }
                     composable("detail") {
                         selectedEntry?.let { entry ->
+                            val entriesBackStackEntry = remember(navController) {
+                                navController.getBackStackEntry("entries")
+                            }
+                            val entryListViewModel: EntryListViewModel = hiltViewModel(entriesBackStackEntry)
                             EntryDetailScreen(
                                 entry = entry,
                                 onBack = { navController.popBackStack() },
@@ -122,7 +136,6 @@ fun KeePassApp() {
                             onBack = { navController.popBackStack() },
                             onSaved = { savedEntry ->
                                 selectedEntry = savedEntry
-                                entryListViewModel.loadEntries()
                                 navController.popBackStack()
                             },
                         )
@@ -131,10 +144,7 @@ fun KeePassApp() {
                         EntryEditScreen(
                             initialEntry = null,
                             onBack = { navController.popBackStack() },
-                            onSaved = {
-                                entryListViewModel.loadEntries()
-                                navController.popBackStack()
-                            },
+                            onSaved = { navController.popBackStack() },
                         )
                     }
                 }
